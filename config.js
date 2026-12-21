@@ -14,5 +14,5 @@
 // ============================================================
 window.NTH_CONFIG = {
   APPS_SCRIPT_URL:'https://script.google.com/macros/s/AKfycbxvj-BJisamvoHtdHDwoZ8rroYSV02ohVuGHUjXSiKdtt0MyRcxuEJ8Yl-l-lx6ff84WA/exec',
-  ACCESS_TOKEN: 'Aa0916860068',
+  ACCESS_TOKEN: '88888888',
 };
