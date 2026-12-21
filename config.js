@@ -13,6 +13,6 @@
 // 所以 ACCESS_TOKEN 只是「展示級」的共用通關碼，不是真正的資安防線。
 // ============================================================
 window.NTH_CONFIG = {
-  APPS_SCRIPT_URL: 'https://script.google.com/macros/s/請貼上你的WebApp部署ID/exec',
-  ACCESS_TOKEN: '請改成你自訂的通關碼',
+  APPS_SCRIPT_URL:https://script.google.com/macros/s/AKfycbxvj-BJisamvoHtdHDwoZ8rroYSV02ohVuGHUjXSiKdtt0MyRcxuEJ8Yl-l-lx6ff84WA/exec,
+  ACCESS_TOKEN: Aa0916860068,
 };
