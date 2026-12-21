@@ -13,6 +13,6 @@
 // 所以 ACCESS_TOKEN 只是「展示級」的共用通關碼，不是真正的資安防線。
 // ============================================================
 window.NTH_CONFIG = {
-  APPS_SCRIPT_URL:'https://script.google.com/macros/s/AKfycbxvj-BJisamvoHtdHDwoZ8rroYSV02ohVuGHUjXSiKdtt0MyRcxuEJ8Yl-l-lx6ff84WA/exec',
+  APPS_SCRIPT_URL:'https://script.google.com/macros/s/AKfycbyE-VtT5YUb8-A5_CwU4dqldAYAovdNcvLrkxAG9WXxPtg9XaVGbL7h_JT0C9kB6nV_yw/exec',
   ACCESS_TOKEN: '88888888',
 };
