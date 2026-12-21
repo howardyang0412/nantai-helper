@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>南台中小幫手（GitHub 混合版）</title>
+<style>
+  :root{ --blue:#1663c7; --blue-dark:#0f4c9c; --yellow:#ffc400; --ink:#18202c;
+         --muted:#60708c; --line:#d7e0ee; --bg:#f4f7fb; --ok:#1d9e75; --warn:#e8590c; }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:"Noto Sans TC",sans-serif; background:var(--bg); color:var(--ink); }
+  header{ background:#fff; border-bottom:4px solid var(--yellow); padding:14px 18px;
+          display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; }
+  header h1{ margin:0; font-size:24px; color:var(--blue); }
+  header span{ color:var(--muted); font-size:14px; }
+  main{ max-width:880px; margin:0 auto; padding:16px 14px 60px; }
+  section{ background:#fff; border:1px solid var(--line); border-radius:14px;
+           padding:18px; margin-bottom:18px; }
+  h2{ margin:0 0 14px; font-size:19px; color:var(--blue-dark);
+      border-left:6px solid var(--yellow); padding-left:10px; }
+  .toggle{ display:flex; gap:10px; margin-bottom:16px; }
+  .toggle button{ flex:1; padding:13px; font-size:17px; border-radius:10px; cursor:pointer;
+                  border:2px solid var(--blue); background:#fff; color:var(--blue); font-weight:700; }
+  .toggle button.on{ background:var(--blue); color:#fff; }
+  label{ display:block; font-size:14px; color:var(--muted); margin:10px 0 4px; }
+  input, select, textarea{ width:100%; padding:11px; font-size:16px; border:1px solid #c2cfe0;
+                            border-radius:9px; background:#fff; }
+  .row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:560px){ .row{ grid-template-columns:1fr; } }
+  .clauses{ border:1px solid var(--line); border-radius:10px; background:#fbfcfe;
+            height:220px; overflow-y:auto; padding:12px 14px; font-size:14px; line-height:1.75; }
+  .check{ display:flex; gap:9px; align-items:flex-start; margin:12px 0; font-size:15px; }
+  .check input{ width:20px; height:20px; margin-top:2px; flex:none; }
+  .sigwrap{ border:2px dashed #9db8dd; border-radius:10px; background:#fff; }
+  canvas.sig{ width:100%; height:180px; display:block; touch-action:none; border-radius:10px; }
+  .sigtools{ display:flex; justify-content:space-between; align-items:center; padding:6px 10px;
+             border-top:1px solid var(--line); font-size:13px; color:var(--muted); }
+  .sigtools button{ background:#eef3fb; border:1px solid var(--line); border-radius:7px;
+                    padding:5px 12px; cursor:pointer; font-size:13px; }
+  .submit{ width:100%; margin-top:16px; padding:14px; font-size:18px; font-weight:700;
+           background:var(--blue); color:#fff; border:0; border-radius:11px; cursor:pointer; }
+  .submit:active{ background:var(--blue-dark); }
+  .submit:disabled{ opacity:.55; cursor:wait; }
+  .msg{ margin-top:12px; font-size:15px; }
+  .msg.ok{ color:var(--ok); } .msg.err{ color:#c0392b; }
+  table{ width:100%; border-collapse:collapse; font-size:14px; }
+  th, td{ text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th{ color:var(--muted); font-weight:600; }
+  .badge{ display:inline-block; padding:2px 9px; border-radius:20px; font-size:12px; font-weight:700; }
+  .b-out{ background:#fff3cd; color:#8a6100; } .b-done{ background:#d9f2e7; color:#0d6e4f; }
+  .b-status{ background:#e8effc; color:var(--blue-dark); }
+  .mini{ padding:6px 11px; font-size:13px; border-radius:8px; border:1px solid var(--blue);
+         background:#fff; color:var(--blue); cursor:pointer; font-weight:600; text-decoration:none;
+         display:inline-block; }
+  .mini.solid{ background:var(--blue); color:#fff; }
+  .card{ border:1px solid var(--line); border-radius:11px; padding:12px 14px; margin-bottom:10px; }
+  .card .t{ font-weight:700; font-size:16px; }
+  .card .s{ color:var(--muted); font-size:13px; margin-top:3px; line-height:1.6; }
+  .card .ops{ margin-top:9px; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+  .hidden{ display:none !important; }
+  .empty{ color:var(--muted); font-size:14px; padding:8px 0; }
+  /* ===== 通關碼 gate ===== */
+  #gate{ position:fixed; inset:0; background:rgba(15,40,80,.55); z-index:50;
+         display:flex; align-items:center; justify-content:center; padding:18px; }
+  #gate .box{ background:#fff; border-radius:16px; padding:26px 24px; max-width:360px; width:100%;
+              box-shadow:0 10px 40px rgba(0,0,0,.25); }
+  #gate h1{ margin:0 0 6px; font-size:22px; color:var(--blue); }
+  #gate p{ margin:0 0 8px; color:var(--muted); font-size:14px; line-height:1.6; }
+  /* ===== 門市損益 ===== */
+  .pl-head{ color:var(--muted); font-size:14px; margin:-6px 0 12px; line-height:1.7; }
+  .pl-head .fetched{ font-size:12px; }
+  .pl-hero{ display:flex; align-items:center; gap:18px; flex-wrap:wrap; }
+  .pl-hero .gp{ font-size:36px; font-weight:900; line-height:1.15; }
+  .pl-hero .lbl{ font-size:14px; color:var(--muted); }
+  .pl-hero .gap{ font-size:15px; font-weight:700; margin-top:2px; }
+  .pl-ring{ position:relative; width:112px; height:112px; flex:none; margin-left:auto; }
+  .pl-ring .c{ position:absolute; inset:0; display:flex; flex-direction:column;
+               align-items:center; justify-content:center; }
+  .pl-ring .c b{ font-size:22px; } .pl-ring .c span{ font-size:11px; color:var(--muted); }
+  .pl-stats{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px;
+             border-top:1px solid var(--line); margin-top:14px; padding-top:12px; text-align:center; }
+  .pl-stats .k{ font-size:12px; color:var(--muted); }
+  .pl-stats .v{ font-size:17px; font-weight:800; margin-top:2px; }
+  .pl-cards{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px; }
+  .pl-card{ border:1px solid var(--line); border-radius:11px; padding:10px 12px; background:#fbfcfe; }
+  .pl-card .k{ font-size:12px; color:var(--muted); }
+  .pl-card .v{ font-size:19px; font-weight:800; margin-top:2px; }
+  .pl-tabs{ display:flex; gap:6px; background:#eef4fa; border-radius:12px; padding:4px; margin:14px 0; }
+  .pl-tabs button{ flex:1; padding:9px 4px; font-size:14px; font-weight:700; border:0; border-radius:9px;
+                   background:transparent; color:var(--muted); cursor:pointer; }
+  .pl-tabs button.on{ background:#fff; color:var(--ink); box-shadow:inset 0 0 0 1px var(--line); }
+  .pl-block{ margin-bottom:16px; }
+  .pl-block .bh{ display:flex; align-items:baseline; justify-content:space-between; gap:10px; }
+  .pl-block .bh h3{ margin:0; font-size:16px; }
+  .pl-block .bh .tot{ font-size:19px; font-weight:900; }
+  .pl-item{ padding:9px 0; border-bottom:1px solid var(--line); }
+  .pl-item .r{ display:flex; justify-content:space-between; gap:10px; align-items:baseline; }
+  .pl-item .amt{ font-weight:700; white-space:nowrap; }
+  .pl-item .note{ font-size:13px; color:var(--muted); margin-top:2px; line-height:1.6; }
+  .pl-bar{ height:6px; border-radius:3px; background:#e8effc; margin-top:5px; overflow:hidden; }
+  .pl-bar i{ display:block; height:100%; border-radius:3px; }
+  .pl-sort{ display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:10px 0 4px;
+            font-size:12px; color:var(--muted); }
+  .pl-sort button{ padding:5px 12px; font-size:12px; border-radius:20px; border:0; cursor:pointer;
+                   background:#eef4fa; color:var(--muted); font-weight:700; }
+  .pl-sort button.on{ background:var(--blue); color:#fff; }
+  .pl-age{ display:inline-block; padding:1px 8px; border-radius:20px; font-size:12px;
+           font-weight:700; border:1px solid; margin-left:6px; }
+  .pl-group{ background:#eef4fa; border-radius:11px; padding:10px 12px; margin:12px 0; }
+  .pl-group .k{ font-size:12px; color:var(--muted); }
+  .pl-group .v{ font-size:17px; font-weight:800; margin-top:2px; }
+  .neg{ color:#d9482b; }
+</style>
+</head>
+<body>
+
+<!-- ===== 通關碼 gate（展示級防護：進站輸入一次，記在 sessionStorage） ===== -->
+<div id="gate" class="hidden">
+  <div class="box">
+    <h1>南台中小幫手</h1>
+    <p>請輸入通關碼進入。通關碼由店長提供，輸入一次即可，這個分頁關閉前不用再輸入。</p>
+    <label>通關碼</label>
+    <input id="gate_code" type="password" autocomplete="off" placeholder="請輸入通關碼">
+    <button class="submit" id="gate_btn" type="button">進入</button>
+    <div class="msg" id="gate_msg"></div>
+  </div>
+</div>
+
+<header>
+  <h1>南台中小幫手</h1><span>GitHub 混合版（試作）・代步車外借與維修登記</span>
+  <span style="margin-left:auto;font-size:13px">資料存於 Google 試算表／Drive</span>
+</header>
+<main>
+
+  <!-- ===== 新增外借單 ===== -->
+  <section>
+    <h2>新增外借單</h2>
+    <div class="toggle">
+      <button type="button" id="tgLoaner" class="on">有借代步車</button>
+      <button type="button" id="tgNoLoaner">沒有外借車</button>
+    </div>
+
+    <!-- 沒有外借車：只登記維修 -->
+    <form id="formNoLoaner" class="hidden">
+      <div class="row">
+        <div><label>客人車牌 *</label><input id="nl_plate" required placeholder="例：ABC-1234"></div>
+        <div><label>客人姓名</label><input id="nl_name" placeholder="例：王小明"></div>
+      </div>
+      <label>維修事由</label>
+      <input id="nl_item" placeholder="例：更換機油、煞車異音檢查">
+      <button class="submit" type="submit">登記維修紀錄</button>
+      <div class="msg" id="nl_msg"></div>
+    </form>
+
+    <!-- 有借代步車：完整協議 -->
+    <form id="formLoaner">
+      <div class="row">
+        <div><label>客人車牌（維修車）</label><input id="ln_customer_plate" placeholder="例：ABC-1234"></div>
+        <div><label>維修事由</label><input id="ln_repair_reason" placeholder="例：保養、維修中"></div>
+      </div>
+      <div class="row">
+        <div><label>借用人姓名 *</label><input id="ln_name" required></div>
+        <div><label>身分證字號 *</label><input id="ln_idnum" required></div>
+      </div>
+      <div class="row">
+        <div><label>聯絡電話 *</label><input id="ln_phone" required inputmode="tel"></div>
+        <div><label>交付日期 *</label><input id="ln_delivery" type="date" required></div>
+      </div>
+      <label>聯絡地址</label>
+      <input id="ln_address">
+      <div class="row">
+        <div><label>代步車車牌 *</label><input id="ln_loaner_plate" required placeholder="例：XYZ-5678"></div>
+        <div><label>廠牌／型號 *</label><input id="ln_brand" required placeholder="例：光陽 GP125"></div>
+      </div>
+      <div class="row">
+        <div><label>顏色</label><input id="ln_color"></div>
+        <div><label>里程數（公里）</label><input id="ln_mileage" inputmode="numeric"></div>
+      </div>
+      <label>借車憑證留存</label>
+      <div class="check"><input type="checkbox" id="ln_idcopy"><span>已留存身分證正反面影本</span></div>
+      <div class="check"><input type="checkbox" id="ln_liccopy"><span>已留存駕照正反面影本</span></div>
+
+      <label>貳輪嶼代步車出借協議書（請借用人詳閱）</label>
+      <div class="clauses" id="clauseBox"></div>
+      <div class="check">
+        <input type="checkbox" id="ln_agree">
+        <span>借用人已詳細閱讀並同意〈貳輪嶼代步車出借協議書〉之所有內容，確認所填資料均屬實，並同意遵守與承擔相關責任。</span>
+      </div>
+
+      <label>借用人簽名 *（請在框內手寫簽名）</label>
+      <div class="sigwrap">
+        <canvas class="sig" id="sigBorrower"></canvas>
+        <div class="sigtools"><span>簽名將合成至協議書 JPG 留底</span>
+          <button type="button" data-clear="sigBorrower">清除重簽</button></div>
+      </div>
+      <button class="submit" type="submit" id="ln_submit">送出並產生協議 JPG</button>
+      <div class="msg" id="ln_msg"></div>
+    </form>
+  </section>
+
+  <!-- ===== 歸還補簽 ===== -->
+  <section id="returnSection" class="hidden">
+    <h2>辦理歸還補簽</h2>
+    <div class="s" id="returnMeta" style="color:var(--muted);font-size:14px;margin-bottom:8px"></div>
+    <form id="formReturn">
+      <div class="row">
+        <div><label>歸還日期 *</label><input id="rt_date" type="date" required></div>
+        <div><label>歸還人姓名</label><input id="rt_returner"></div>
+      </div>
+      <div class="row">
+        <div><label>逾期天數（自動試算，可調整）</label><input id="rt_days" type="number" min="0"></div>
+        <div><label>使用補償金額 NT$（自動試算，可調整）</label><input id="rt_amount" type="number" min="0"></div>
+      </div>
+      <div><label>經辦人姓名</label><input id="rt_handler"></div>
+      <label>歸還人簽名</label>
+      <div class="sigwrap">
+        <canvas class="sig" id="sigReturner"></canvas>
+        <div class="sigtools"><span></span><button type="button" data-clear="sigReturner">清除重簽</button></div>
+      </div>
+      <label>經辦人簽名</label>
+      <div class="sigwrap">
+        <canvas class="sig" id="sigHandler"></canvas>
+        <div class="sigtools"><span></span><button type="button" data-clear="sigHandler">清除重簽</button></div>
+      </div>
+      <button class="submit" type="submit" id="rt_submit">完成歸還補簽</button>
+      <button class="mini" type="button" id="rt_cancel" style="margin-top:10px">取消</button>
+      <div class="msg" id="rt_msg"></div>
+    </form>
+  </section>
+
+  <!-- ===== 維修看板 ===== -->
+  <section>
+    <h2>維修看板</h2>
+    <div id="jobList"><div class="empty">載入中…</div></div>
+  </section>
+
+  <!-- ===== 代步車借還紀錄 ===== -->
+  <section>
+    <h2>代步車借還紀錄</h2>
+    <div id="loanerList"><div class="empty">載入中…</div></div>
+  </section>
+
+  <!-- ===== 協議清單 ===== -->
+  <section>
+    <h2>協議清單</h2>
+    <div id="agreementList"><div class="empty">載入中…</div></div>
+  </section>
+
+  <!-- ===== 門市損益 ===== -->
+  <section>
+    <h2>門市損益</h2>
+    <div id="plBody"><div class="empty">載入中…</div></div>
+  </section>
+
+</main>
+
+<script src="config.js"></script>
+<script src="agreement-render.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
