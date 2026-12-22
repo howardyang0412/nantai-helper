@@ -36,8 +36,94 @@
   }
 
   /* ---------- 條款 ---------- */
-  $('clauseBox').innerHTML =
+  var clauseHTML =
     window.NTHRender.CLAUSES.map(function (c) { return '<p style="margin:0 0 10px">' + c + '</p>'; }).join('');
+  $('clauseBox').innerHTML = clauseHTML;
+  /* 全螢幕放大閱讀：同一份條款內容，大字體方便客人滑動詳閱 */
+  $('clauseModalBody').innerHTML = clauseHTML;
+  $('clauseZoomBtn').addEventListener('click', function () {
+    $('clauseModal').classList.remove('hidden');
+    $('clauseModalBody').scrollTop = 0;
+    document.body.style.overflow = 'hidden';
+  });
+  $('clauseModalClose').addEventListener('click', function () {
+    $('clauseModal').classList.add('hidden');
+    document.body.style.overflow = '';
+  });
+
+  /* ---------- 證件拍攝留底（併入協議書 JPG 附件頁） ---------- */
+  var docPhotos = { idFront: null, idBack: null, licFront: null, licBack: null };
+  var PHOTO_KEYS = ['idFront', 'idBack', 'licFront', 'licBack'];
+  function downscalePhoto(file) {
+    return new Promise(function (resolve, reject) {
+      var rd = new FileReader();
+      rd.onload = function () {
+        var img = new Image();
+        img.onload = function () {
+          var MAX = 1280;
+          var sc = Math.min(1, MAX / Math.max(img.naturalWidth, img.naturalHeight));
+          var c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.naturalWidth * sc));
+          c.height = Math.max(1, Math.round(img.naturalHeight * sc));
+          c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+          resolve(c.toDataURL('image/jpeg', 0.82));
+        };
+        img.onerror = reject;
+        img.src = rd.result;
+      };
+      rd.onerror = reject;
+      rd.readAsDataURL(file);
+    });
+  }
+  function syncCopyChecks() {
+    if (docPhotos.idFront && docPhotos.idBack) $('ln_idcopy').checked = true;
+    if (docPhotos.licFront && docPhotos.licBack) $('ln_liccopy').checked = true;
+  }
+  function refreshSlot(key) {
+    var slot = document.querySelector('.photo-slot[data-photo="' + key + '"]');
+    if (!slot) return;
+    var img = slot.querySelector('img');
+    var del = slot.querySelector('.ph-del');
+    if (docPhotos[key]) {
+      img.src = docPhotos[key];
+      slot.classList.add('has');
+      del.classList.remove('hidden');
+    } else {
+      img.removeAttribute('src');
+      slot.classList.remove('has');
+      del.classList.add('hidden');
+    }
+  }
+  PHOTO_KEYS.forEach(function (key) {
+    var input = $('ph_' + key);
+    var slot = document.querySelector('.photo-slot[data-photo="' + key + '"]');
+    if (!input || !slot) return;
+    slot.addEventListener('click', function (e) {
+      if (e.target.classList.contains('ph-del')) return;
+      input.click();
+    });
+    slot.querySelector('.ph-del').addEventListener('click', function (e) {
+      e.stopPropagation();
+      docPhotos[key] = null; input.value = '';
+      refreshSlot(key);
+    });
+    input.addEventListener('change', async function () {
+      var f = input.files && input.files[0];
+      if (!f) return;
+      try {
+        docPhotos[key] = await downscalePhoto(f);
+        refreshSlot(key); syncCopyChecks();
+      } catch (err) { alert('照片讀取失敗，請再拍一次。'); }
+    });
+  });
+  function clearDocPhotos() {
+    PHOTO_KEYS.forEach(function (key) {
+      docPhotos[key] = null;
+      var input = $('ph_' + key);
+      if (input) input.value = '';
+      refreshSlot(key);
+    });
+  }
 
   var today = function () { return new Date().toISOString().slice(0, 10); };
   $('ln_delivery').value = today();
@@ -199,15 +285,19 @@
         id_copy: $('ln_idcopy').checked, license_copy: $('ln_liccopy').checked,
         agreed: true
       };
+      if (docPhotos.idFront || docPhotos.idBack) fields.id_copy = true;
+      if (docPhotos.licFront || docPhotos.licBack) fields.license_copy = true;
       var sig = await shrinkSig(sigRaw);
       var signedAt = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Taipei' }).replace(' ', ' ').slice(0, 19).replace(/-/g, '/');
       var jpg = await window.NTHRender.composeAgreementJPG(
-        Object.assign({}, fields, { signed_at: signedAt }), { borrower: sig });
+        Object.assign({}, fields, { signed_at: signedAt }), { borrower: sig },
+        { photos: docPhotos });
       var r = await apiPost('createAgreement',
         Object.assign({}, fields, { signature: sig, jpg: jpg }));
       showMsg($('ln_msg'), '協議已建立並留底（編號 ' + r.id + '），代步車借出已登記。' +
         (r.jpg_url ? ' JPG 已存入 Drive。' : ''), true);
       e.target.reset(); $('ln_delivery').value = today(); pads.sigBorrower.clear();
+      clearDocPhotos();
       loadState();
     } catch (err) { showMsg($('ln_msg'), friendlyErr(err), false); }
     btn.disabled = false;
@@ -255,9 +345,14 @@
         overdue_days: $('rt_days').value === '' ? null : +$('rt_days').value,
         overdue_amount: $('rt_amount').value === '' ? null : +$('rt_amount').value
       });
+      var carryJpg = null;
+      try {
+        var jd = await apiGet('agreementJpg', { id: returnTarget.id });
+        if (jd && jd.jpg) carryJpg = jd.jpg;
+      } catch (e) { /* 後台未更新或無 JPG 時照常補簽，只是附件不帶回 */ }
       var jpg = await window.NTHRender.composeAgreementJPG(merged, {
         borrower: returnTarget.borrower_sig || null, returner: retSig, handler: hanSig
-      });
+      }, { carryJpg: carryJpg });
       var r = await apiPost('completeReturn', {
         agreement_id: returnTarget.id,
         return_date: $('rt_date').value,
@@ -374,6 +469,14 @@
     catch (e) { plSnap = null; }
     renderPl();
   }
+
+  /* 損益預設收合：點按鈕才展開並載入（Howard 2026-12-21 要求，避免客人簽約時露出） */
+  var plLoaded = false;
+  $('plToggle').addEventListener('click', function () {
+    var open = $('plWrap').classList.toggle('hidden') === false;
+    $('plToggle').textContent = open ? '收合門市損益 ▲' : '展開門市損益 ▼';
+    if (open && !plLoaded) { plLoaded = true; loadPl(); }
+  });
 
   function renderPl() {
     var box = $('plBody');
@@ -591,7 +694,7 @@
   }
 
   /* ---------- 啟動 ---------- */
-  function boot() { loadState(); loadPl(); }
+  function boot() { loadState(); /* 損益改為展開時才載入（plToggle） */ }
   window.NTH = {
     setStatus: setStatus, quickReport: quickReport,
     openReturn: function (id) {

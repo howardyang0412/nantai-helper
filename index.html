@@ -28,7 +28,37 @@
   .row{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
   @media (max-width:560px){ .row{ grid-template-columns:1fr; } }
   .clauses{ border:1px solid var(--line); border-radius:10px; background:#fbfcfe;
-            height:220px; overflow-y:auto; padding:12px 14px; font-size:14px; line-height:1.75; }
+            height:min(48vh,400px); min-height:300px; overflow-y:auto; padding:16px 18px;
+            font-size:17px; line-height:1.9; }
+  .clause-head{ display:flex; align-items:flex-end; justify-content:space-between; gap:10px; }
+  .clause-head label{ flex:1; }
+  .clause-head .mini{ margin-bottom:5px; flex:none; }
+  /* ===== 協議書全螢幕閱讀 ===== */
+  #clauseModal{ position:fixed; inset:0; background:#fff; z-index:60;
+                display:flex; flex-direction:column; }
+  #clauseModal .cm-head{ display:flex; align-items:center; justify-content:space-between;
+                gap:10px; padding:14px 18px; border-bottom:4px solid var(--yellow); }
+  #clauseModal .cm-head b{ font-size:19px; color:var(--blue-dark); }
+  #clauseModal .cm-body{ flex:1; overflow-y:auto; font-size:19px; line-height:2.05;
+                padding:20px 22px; }
+  #clauseModal .cm-foot{ padding:12px 18px calc(12px + env(safe-area-inset-bottom));
+                border-top:1px solid var(--line); background:#fff; }
+  #clauseModal .cm-foot button{ width:100%; padding:15px; font-size:18px; font-weight:700;
+                background:var(--blue); color:#fff; border:0; border-radius:11px; cursor:pointer; }
+  /* ===== 證件拍攝留底 ===== */
+  .photo-grid{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:6px 0 2px; }
+  .photo-slot{ position:relative; border:2px dashed #9db8dd; border-radius:10px; background:#fbfcfe;
+               aspect-ratio:8/5.4; overflow:hidden; cursor:pointer; }
+  .photo-slot img{ position:absolute; inset:0; width:100%; height:100%; object-fit:cover; display:none; }
+  .photo-slot.has img{ display:block; }
+  .photo-slot .ph-hint{ position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+               color:var(--muted); font-size:15px; font-weight:700; padding-bottom:20px; text-align:center; }
+  .photo-slot.has .ph-hint{ display:none; }
+  .photo-slot .ph-label{ position:absolute; left:0; right:0; bottom:0; padding:5px 9px; font-size:13px;
+               color:#fff; background:rgba(15,50,100,.75); font-weight:700; }
+  .photo-slot .ph-del{ position:absolute; top:6px; right:6px; width:30px; height:30px; border-radius:50%;
+               border:0; background:rgba(20,30,50,.78); color:#fff; font-size:14px; cursor:pointer;
+               line-height:1; z-index:2; padding:0; }
   .check{ display:flex; gap:9px; align-items:flex-start; margin:12px 0; font-size:15px; }
   .check input{ width:20px; height:20px; margin-top:2px; flex:none; }
   .sigwrap{ border:2px dashed #9db8dd; border-radius:10px; background:#fff; }
@@ -176,11 +206,41 @@
         <div><label>顏色</label><input id="ln_color"></div>
         <div><label>里程數（公里）</label><input id="ln_mileage" inputmode="numeric"></div>
       </div>
-      <label>借車憑證留存</label>
+      <label>證件拍攝留底（點框框直接用手機拍照，會自動併入協議書 JPG）</label>
+      <div class="photo-grid">
+        <div class="photo-slot" data-photo="idFront">
+          <img alt="身分證正面預覽"><span class="ph-hint">點此拍照</span>
+          <span class="ph-label">身分證正面</span>
+          <button type="button" class="ph-del hidden" aria-label="移除身分證正面照片">✕</button>
+          <input type="file" id="ph_idFront" accept="image/*" capture="environment" class="hidden">
+        </div>
+        <div class="photo-slot" data-photo="idBack">
+          <img alt="身分證反面預覽"><span class="ph-hint">點此拍照</span>
+          <span class="ph-label">身分證反面</span>
+          <button type="button" class="ph-del hidden" aria-label="移除身分證反面照片">✕</button>
+          <input type="file" id="ph_idBack" accept="image/*" capture="environment" class="hidden">
+        </div>
+        <div class="photo-slot" data-photo="licFront">
+          <img alt="駕照正面預覽"><span class="ph-hint">點此拍照</span>
+          <span class="ph-label">駕照正面</span>
+          <button type="button" class="ph-del hidden" aria-label="移除駕照正面照片">✕</button>
+          <input type="file" id="ph_licFront" accept="image/*" capture="environment" class="hidden">
+        </div>
+        <div class="photo-slot" data-photo="licBack">
+          <img alt="駕照反面預覽"><span class="ph-hint">點此拍照</span>
+          <span class="ph-label">駕照反面</span>
+          <button type="button" class="ph-del hidden" aria-label="移除駕照反面照片">✕</button>
+          <input type="file" id="ph_licBack" accept="image/*" capture="environment" class="hidden">
+        </div>
+      </div>
+      <label>借車憑證留存（拍齊正反面會自動勾選；紙本留存也可手動勾）</label>
       <div class="check"><input type="checkbox" id="ln_idcopy"><span>已留存身分證正反面影本</span></div>
       <div class="check"><input type="checkbox" id="ln_liccopy"><span>已留存駕照正反面影本</span></div>
 
-      <label>貳輪嶼代步車出借協議書（請借用人詳閱）</label>
+      <div class="clause-head">
+        <label>貳輪嶼代步車出借協議書（請借用人詳閱）</label>
+        <button type="button" class="mini solid" id="clauseZoomBtn">放大閱讀</button>
+      </div>
       <div class="clauses" id="clauseBox"></div>
       <div class="check">
         <input type="checkbox" id="ln_agree">
@@ -246,13 +306,23 @@
     <div id="agreementList"><div class="empty">載入中…</div></div>
   </section>
 
-  <!-- ===== 門市損益 ===== -->
+  <!-- ===== 門市損益（預設收合，點按鈕才展開，避免客人簽約時露出） ===== -->
   <section>
     <h2>門市損益</h2>
-    <div id="plBody"><div class="empty">載入中…</div></div>
+    <button type="button" id="plToggle" class="mini" style="margin:4px 0 10px">展開門市損益 ▼</button>
+    <div id="plWrap" class="hidden">
+      <div id="plBody"><div class="empty">載入中…</div></div>
+    </div>
   </section>
 
 </main>
+
+<!-- ===== 協議書全螢幕閱讀（客人詳閱用，大字體） ===== -->
+<div id="clauseModal" class="hidden">
+  <div class="cm-head"><b>貳輪嶼代步車出借協議書</b></div>
+  <div class="cm-body" id="clauseModalBody"></div>
+  <div class="cm-foot"><button type="button" id="clauseModalClose">我已閱讀完畢</button></div>
+</div>
 
 <script src="config.js"></script>
 <script src="agreement-render.js"></script>

@@ -86,10 +86,76 @@ var nh = Math.max(1, Math.round(img.naturalHeight * scale));
 ctx.drawImage(img, box[0] + (bw - nw) / 2, box[1] + (bh - nh) / 2, nw, nh);
 }
 
+// 附件頁：證件影本（身分證/駕照正反面）組版，或從舊 JPG 擷取既有附件段。
+// extras.photos：{ idFront, idBack, licFront, licBack } 照片 dataURL（可缺）
+// extras.carryJpg：舊協議 JPG dataURL；無新照片時，把舊 JPG 第 1 頁以下
+// （附件段）原樣接回新 JPG，歸還補簽重組時附件不遺失。
+async function buildAttachment_(extras) {
+extras = extras || {};
+var photos = extras.photos || {};
+var items = [
+{ key: 'idFront', label: '身分證正面' },
+{ key: 'idBack', label: '身分證反面' },
+{ key: 'licFront', label: '駕照正面' },
+{ key: 'licBack', label: '駕照反面' }
+].filter(function (it) { return photos[it.key]; });
+if (items.length) {
+var cols = 2, gap = 20;
+var cellW = Math.floor((W - MARGIN * 2 - gap) / cols);
+var imgH = 460, labelH = 46, rowH = labelH + imgH + 22;
+var rows = Math.ceil(items.length / cols);
+var headH = 96;
+var h = headH + rows * rowH + 30;
+var c = document.createElement('canvas');
+c.width = W; c.height = h;
+var x = c.getContext('2d');
+x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, h);
+x.textBaseline = 'top';
+x.fillStyle = BLUE;
+x.fillRect(MARGIN, 18, W - MARGIN * 2, 52);
+setFont(x, 30, true);
+x.fillStyle = '#ffffff';
+x.fillText('附件：證件影本', MARGIN + 18, 18 + 9);
+x.fillStyle = DARK;
+for (var i = 0; i < items.length; i++) {
+var img = await loadImage(photos[items[i].key]).catch(function () { return null; });
+var col = i % cols, row = Math.floor(i / cols);
+var cx = MARGIN + col * (cellW + gap), cy = headH + row * rowH;
+setFont(x, 27, true);
+x.fillStyle = DARK;
+x.fillText(items[i].label, cx, cy);
+var by = cy + labelH;
+x.strokeStyle = LIGHT_LINE; x.lineWidth = 2;
+x.strokeRect(cx, by, cellW, imgH);
+if (img) {
+var sc = Math.min(cellW / img.naturalWidth, imgH / img.naturalHeight);
+var nw = Math.max(1, Math.round(img.naturalWidth * sc));
+var nh = Math.max(1, Math.round(img.naturalHeight * sc));
+x.drawImage(img, cx + (cellW - nw) / 2, by + (imgH - nh) / 2, nw, nh);
+}
+}
+return c;
+}
+if (extras.carryJpg) {
+var old = await loadImage(extras.carryJpg).catch(function () { return null; });
+if (old && old.naturalWidth === W && old.naturalHeight > H) {
+var ah = old.naturalHeight - H;
+var cc = document.createElement('canvas');
+cc.width = W; cc.height = ah;
+var cx2 = cc.getContext('2d');
+cx2.fillStyle = '#ffffff'; cx2.fillRect(0, 0, W, ah);
+cx2.drawImage(old, 0, H, W, ah, 0, 0, W, ah);
+return cc;
+}
+}
+return null;
+}
+
 // ag：協議欄位物件（欄位名同後台 agreements 分頁）
 // sigs：{ borrower, returner, handler} 簽名 dataURL（可為 null）
+// extras：{ photos, carryJpg }（可缺，見 buildAttachment_）
 // 回傳 Promise<dataURL(jpeg)>
-async function composeAgreementJPG(ag, sigs) {
+async function composeAgreementJPG(ag, sigs, extras) {
 sigs = sigs || {};
 var canvas = document.createElement('canvas');
 canvas.width = W; canvas.height = H;
@@ -231,7 +297,16 @@ ctx.fillText('借用人簽署時間（台北）：' + (ag.signed_at || ''), x0, 
 y += 36;
 ctx.fillText('本文件由南台中小幫手電子簽約系統產生，作為出借紀錄留底。', x0, y);
 
-return canvas.toDataURL('image/jpeg', 0.9);
+var attach = await buildAttachment_(extras);
+if (!attach) return canvas.toDataURL('image/jpeg', 0.9);
+var out = document.createElement('canvas');
+out.width = W; out.height = H + attach.height;
+var octx = out.getContext('2d');
+octx.fillStyle = '#ffffff';
+octx.fillRect(0, 0, out.width, out.height);
+octx.drawImage(canvas, 0, 0);
+octx.drawImage(attach, 0, H);
+return out.toDataURL('image/jpeg', 0.88);
 }
 
 window.NTHRender = {
